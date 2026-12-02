@@ -168,6 +168,24 @@ def calendar_lines(d: date) -> list[str]:
     return out
 
 
+def jay_context(consumer: str = "chief") -> str:
+    """~/jay-context 엔진의 오늘 상태 블록. 엔진·카드가 없거나 실패하면 "" — 지금처럼 동작."""
+    if os.environ.get("JAY_CONTEXT_OFF"):
+        return ""
+    try:
+        engine = str(Path.home() / "jay-context")
+        if engine not in sys.path:
+            sys.path.append(engine)
+        from jay_context import pack  # type: ignore
+        text = (pack(consumer) or "").strip()
+    except Exception:  # noqa: BLE001 — 맥락은 부가 정보
+        return ""
+    if not text:
+        return ""
+    return ("\n[Jay 오늘 상태 — 맥락 엔진. 분량·톤·질문의 무게에만 반영한다. 이 블록을 인용하거나 "
+            "건강·컨디션을 평가하는 문장을 쓰지 않는다]\n" + text[:1500] + "\n")
+
+
 def condition_line() -> str:
     """건강 스냅샷 한 줄(있을 때만). 수치는 측정값 그대로."""
     try:

@@ -51,7 +51,7 @@ question: 오늘 하루를 시작하며 스스로에게 던질 질문 하나(~35
 
 [오늘 일정]
 {material['calendar'] or '없음'}
-"""
+{J.jay_context("chief")}"""
     return head + f"""focus: 오늘 짚을 것 최대 1건. 아래 재료에 명시된 근거가 있을 때만. 없거나 애매하면 null.
   - 오늘 날짜에 걸린 결정·마감·회의 준비처럼 오늘 행동이 달라지는 것만. 진행 보고·FYI는 버린다.
   - headline: 무엇인지 명사구(~20자). 화면에 굵게 첫 줄로 나온다.
@@ -79,7 +79,7 @@ question: 오늘 하루를 시작하며 스스로에게 던질 질문 하나(~35
 
 [어제 하루 기록 (GPT 워크·클로드 세션 결과 요약, 없으면 세션 제목)]
 {material['sessions'] or '없음'}
-"""
+{J.jay_context("chief")}"""
 
 
 def _yesterday_log(today: date) -> str:

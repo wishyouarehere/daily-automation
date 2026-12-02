@@ -97,7 +97,7 @@ underline_text: 고른 밑줄 원문 안에서 완결된 문장 1~2개만 연속
 
 [책 밑줄 후보]
 {underlines_for_prompt(material.get('underlines') or [])}
-"""
+{J.jay_context("chief")}"""
 
 
 def _polite(line: str) -> str:
