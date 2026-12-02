@@ -126,6 +126,9 @@ def build(today: date) -> tuple[str, dict]:
             parts.append("<b>오늘 일정</b>\n" + "\n".join(J.clean(l) for l in cal))
         else:
             parts.append("<b>오늘 일정</b>\n없어요.")
+        week = J.week_fact(today)
+        if week:
+            parts.append(J.clean(week))
         if focus and focus.get("headline") and focus.get("source"):
             body = f"<b>{J.clean(focus['headline'])}</b>"
             if focus.get("line"):

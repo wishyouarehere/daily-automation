@@ -186,6 +186,19 @@ def jay_context(consumer: str = "chief") -> str:
             "건강·컨디션을 평가하는 문장을 쓰지 않는다]\n" + text[:1500] + "\n")
 
 
+def week_fact(today: date) -> str:
+    """일요일 저녁·월요일 아침 한 통에 넣는 주간 사실 한 줄(맥락 엔진이 코드로 계산). 없으면 ""."""
+    if today.weekday() not in (6, 0) or os.environ.get("JAY_CONTEXT_OFF"):
+        return ""
+    try:
+        card = json.loads((Path.home() / ".jay-context/today.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if card.get("date") != today.isoformat():
+        return ""
+    return str(card.get("week_line") or "").strip()
+
+
 def condition_line() -> str:
     """건강 스냅샷 한 줄(있을 때만). 수치는 측정값 그대로."""
     try:

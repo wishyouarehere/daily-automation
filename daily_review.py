@@ -177,6 +177,9 @@ def build(today: date) -> tuple[str, dict]:
                 rows.append(f"  {notes[i]}")
         head = "내일" if tomorrow == today + timedelta(days=1) else "다음 근무일"
         parts.append(f"<b>{head} {J.date_label(tomorrow)}</b>\n" + "\n".join(rows))
+    week = J.week_fact(today)
+    if week:
+        parts.append(J.clean(week))
     if quote:
         parts.append(J.render_quote(quote))
         J.mark_used(quote, "evening")
