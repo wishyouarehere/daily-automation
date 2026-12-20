@@ -147,6 +147,23 @@ def is_new_rain(start: datetime, st: dict) -> bool:
     return (start - datetime.fromisoformat(last)).total_seconds() > NEW_RAIN_GAP_MIN * 60
 
 
+RADAR_FAIL_WARN_AT = 3  # 연속 실패 3회(30분)부터 운영 알림 — 10분짜리 한 번 비는 일회성 실패는 로그만(12/20)
+
+
+def radar_fail_streak(failed: bool) -> int:
+    """레이더 연속 실패 횟수를 갱신해 돌려준다(성공이면 0으로 되돌림). 날짜를 넘겨도 이어 센다."""
+    p = wb.STATE / "radar-fail.json"
+    try:
+        n = int(json.loads(p.read_text(encoding="utf-8")).get("n", 0))
+    except Exception:  # noqa: BLE001
+        n = 0
+    new = n + 1 if failed else 0
+    if new != n and os.getenv("DRY_RUN") not in ("1", "true", "TRUE"):
+        wb.STATE.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"n": new}), encoding="utf-8")
+    return new
+
+
 def save_state(today: date, st: dict) -> None:
     if os.getenv("DRY_RUN") in ("1", "true", "TRUE"):
         return
@@ -174,10 +191,13 @@ def run() -> int:
         if not series:
             raise RuntimeError("레이더 프레임 없음")
     except Exception as e:  # noqa: BLE001
-        print(f"[warn] 레이더 실패 → 시간 단위 예보로 대신: {e}", file=sys.stderr)
-        # 조용히 정밀도만 떨어지는 걸 막는다 — warning이라 반복될 때만 Jay에게 올라간다
-        wb.warn_ops(f"비 알림이 레이더를 못 읽어 1시간 단위 예보로 대신하고 있어요(rain_watch)\n{e}")
+        streak = radar_fail_streak(True)
+        print(f"[warn] 레이더 실패({streak}회 연속) → 시간 단위 예보로 대신: {e}", file=sys.stderr)
+        # 조용히 정밀도만 떨어지는 걸 막되, 한 번 비고 다음 회차에 회복되는 실패는 알리지 않는다
+        if streak == RADAR_FAIL_WARN_AT:
+            wb.warn_ops(f"비 알림이 레이더를 못 읽어 1시간 단위 예보로 대신하고 있어요(rain_watch)\n{e}")
         return run_hourly(now, today, key, loc, st)
+    radar_fail_streak(False)
 
     try:   # 검증 실패가 알림 자체를 막으면 안 된다
         verify_alerts(now)
