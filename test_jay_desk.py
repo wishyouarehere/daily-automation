@@ -222,6 +222,13 @@ def test_day_log_app_inbox_and_export():
     assert day_log.merge_app([inbox_row], [mac, phone]) == [inbox_row, phone]
 
 
+def test_before_morning_is_silent():
+    from datetime import datetime
+    q = lambda h, m: jay_desk.before_morning(datetime(2026, 12, 22, h, m))
+    assert q(6, 30) and q(6, 50) and q(7, 29) and q(23, 0)
+    assert not q(7, 30) and not q(20, 0) and not q(22, 59)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

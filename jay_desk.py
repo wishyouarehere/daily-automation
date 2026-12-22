@@ -60,6 +60,12 @@ def date_label(d: date) -> str:
 
 
 # ── 텔레그램 (치프봇 직접 발송 — 개인 메시지라 운영 게이트를 거치지 않는다) ──
+def before_morning(t: datetime | None = None) -> bool:
+    """밤 방해 금지(23:00~07:30, ops-bot quiet_hours와 같은 값)인가. 06:30 한 통·06:50 날씨는 시각은 그대로, 소리만 없이."""
+    t = t or now()
+    return (t.hour, t.minute) >= (23, 0) or (t.hour, t.minute) < (7, 30)
+
+
 def send_telegram(text: str) -> int | None:
     """발송하고 message_id를 돌려준다(드라이런이면 None)."""
     if os.getenv("DRY_RUN") in ("1", "true", "TRUE"):
@@ -69,7 +75,8 @@ def send_telegram(text: str) -> int | None:
     chat = os.environ["TELEGRAM_CHAT_ID"]
     r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
                       json={"chat_id": chat, "text": text, "parse_mode": "HTML",
-                            "disable_web_page_preview": True}, timeout=20)
+                            "disable_web_page_preview": True,
+                            "disable_notification": before_morning()}, timeout=20)
     r.raise_for_status()
     return (r.json().get("result") or {}).get("message_id")
 
