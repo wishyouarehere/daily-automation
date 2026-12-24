@@ -40,7 +40,8 @@ def _strip_fm(text: str) -> str:
 def workflowy_daily(day) -> str:
     """해당 날짜의 WorkFlowy 데일리 본문. 파일명 `9-23(수).md`(WorkFlowy)·`2026-09-23.md`(저녁 동기화)."""
     folder = PROJECT / "Daily"
-    names = (f"{day.month}-{day.day}(", day.strftime("%Y-%m-%d"))
+    # 요일까지 맞춘다 — 월·일만 보면 작년 같은 날 파일이 같이 잡힌다
+    names = (f"{day.month}-{day.day}({'월화수목금토일'[day.weekday()]})", day.strftime("%Y-%m-%d"))
     chunks = []
     try:
         for p in sorted(folder.iterdir()):
