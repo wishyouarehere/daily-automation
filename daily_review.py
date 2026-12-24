@@ -43,18 +43,20 @@ Jay가 30초 읽고 "오늘 뭐가 정해졌고, 내일 미팅이 어떤 흐름 
 출력은 JSON 객체 하나만. 설명·코드펜스 금지:
 {{"decided": [{{"meeting": "...", "time": "HH:MM", "items": ["..."]}}], "tomorrow": [{{"i": 0, "note": "..."}}], "quote_id": "...", "underline_id": "..." 또는 null, "underline_text": "..."}}
 
-decided: 오늘 정해진 것을 회의별로 묶는다. 회의 0~3개, 회의당 1~2줄(각 ~40자). 전체 최대 4줄. {'쉬는 날이라 반드시 [].' if weekend else ''}
-  형식: [{{"meeting": "주승님 1on1", "time": "11:00", "items": ["정산은 데이원으로 옮기고 소희님이 맡기로 했어요", "..."]}}]
+decided: 오늘 정해진 것을 회의별로 묶는다. 회의 0~3개, 회의당 1~3줄(각 28자 안팎, 길어도 36자). 전체 최대 5줄. {'쉬는 날이라 반드시 [].' if weekend else ''}
+  형식: [{{"meeting": "주승님 1on1", "time": "11:00", "items": ["정산은 데이원으로 옮겨요", "담당은 소희님이에요"]}}]
   - time은 그 회의 실제 시작 시각 HH:MM. 회의록의 "날짜: … HH:MM:SS"가 있으면 그것을 먼저 쓰고(캘린더는 같은 시각에 겹칠 수 있다), 없으면 오늘 일정의 시각. 모르면 "".
+  - 한 줄에 사실 하나. "~하고", "~했고", 쉼표로 두 사실을 잇지 말고 줄을 나눈다. 휴대폰 한 줄 반을 넘기지 않는다.
+  - 줄마다 "~하기로 했어요"를 되풀이하지 않는다. 정해진 내용만 짧게("에픽 목표는 1월 말이에요").
   - 각 줄은 완결된 해요체 문장으로 끝낸다("~하기로 했어요", "~로 정했어요"). "~하기로", "~함" 같은 반토막 끝맺음 금지.
   - meeting은 자리 이름. 1on1·미팅은 상대 이름까지. items에는 회의 이름을 다시 쓰지 않는다.
   - 오늘 회의록의 '확정 결정'에 적힌 것만. 핵심 요약·미결·제안·요청은 넣지 않는다.
-  - 무게 있는 것(돈·사람·일정·제품 방향)부터. 비슷한 결정은 한 줄로 합친다. 사소한 운영 결정은 버린다.
-tomorrow: [내일 일정]의 번호 i에 붙일 맥락 한 줄 note(~55자). 0~3개.
+  - 무게 있는 것(돈·사람·일정·제품 방향)부터. 줄이 모자라면 합치지 말고 덜 중요한 것을 통째로 뺀다. 사소한 운영 결정은 버린다.
+tomorrow: [내일 일정]의 번호 i에 붙일 맥락 한 줄 note(사실 하나, 30자 안팎). 0~3개.
   - 아래 [내일 일정과 같은 제목의 지난 회의록]에 번호 i로 붙은 기록에서 확정된 것만. 그 번호에 기록이 없으면 그 일정은 넣지 않는다. 다른 회의 기록을 근거로 쓰지 않는다.
   - decided에 이미 쓴 내용은 반복하지 않는다. 오늘 회의 말고 그 전 회의에서 이어지는 게 있을 때만.
   - 지난 회의에서 정해진 것만 짚는다. "기록 없음", "미정", "아직 안 됨" 같은 밀린 일·빈칸은 쓰지 않는다.
-  - 예: "10/6에 다음 스프린트부터 에픽 단위로 플래닝하기로 했어요"
+  - 예: "10/6 결정, 플래닝은 에픽 단위로 해요"
   - 회의 제목만 보고 내용을 짐작하지 않는다. 스크럼처럼 매일 반복되는 일정은 특별한 게 없으면 빼라.
 quote_id: [문장 후보] 중 하루를 닫기에 맞는 문장 id 하나.
 underline_id: [책 밑줄 후보] 중 「다시, 여기」(마음·태도·감사·내면을 다잡는 문장 모음)에 둘 만한 것 하나의 id.
@@ -139,7 +141,7 @@ def build(today: date) -> tuple[str, dict]:
 
     decided: list[tuple[str, list[str]]] = []
     if not weekend:
-        left = 4
+        left = 5
         groups = [g for g in (data.get("decided") or [])[:3] if isinstance(g, dict)]
         # 일정 순서(시작 시각)로 — 시각을 모르면 뒤로
         groups.sort(key=lambda g: (str(g.get("time") or "").strip() or "99:99").zfill(5))
@@ -147,7 +149,7 @@ def build(today: date) -> tuple[str, dict]:
             if not isinstance(g, dict) or left <= 0:
                 continue
             items = [_polite(J.clean(S.normalize_terms(BF.drop_unsettled(x)))) for x in (g.get("items") or [])
-                     if BF.drop_unsettled(x)][:min(2, left)]
+                     if BF.drop_unsettled(x)][:min(3, left)]
             if items:
                 decided.append((J.clean(S.normalize_terms(g.get("meeting") or "")), items))
                 left -= len(items)
@@ -165,6 +167,8 @@ def build(today: date) -> tuple[str, dict]:
     if decided:
         rows = []
         for meeting, items in decided:
+            if rows:
+                rows.append("")            # 회의마다 한 덩어리로 보이게
             if meeting:
                 rows.append(meeting)
             rows += [f"  · {x}" for x in items]
