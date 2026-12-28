@@ -238,9 +238,12 @@ def run() -> int:
 
 # ── 검증 루프: 보낸 알림이 실제로 맞았나 ──────────────────────────
 # 시작 예측 시각 앞뒤(−20분~+60분)의 레이더 '관측' 프레임에 그 지점 비(0.5mm/h↑)가 있었으면 적중.
-# 최근 5건 중 2건 이상 빗나가면 운영 채널(notify_policy, warning — 반복 시 자동 승격)에 알린다.
+# 평소 적중률이 약 80%(11/5~12/27, 27건 중 22건)라 5건 중 2건 빗나감은 정상일 때도 넷 중 한 번꼴로 나온다.
+# 그래서 최근 20건 중 8건 이상(적중률 60% 이하) 또는 4건 연속 빗나갈 때만 운영 채널에 알린다(12/28).
 VERIFY_AFTER_MIN = 100  # 관측 프레임이 ~30분 늦게 올라오므로 시작+60분 창이 다 찰 때까지 기다림
-MISS_LIMIT = 2
+MISS_WINDOW = 20
+MISS_LIMIT = 8
+MISS_STREAK = 4   # 좌표·색상표가 갑자기 깨진 경우를 빨리 잡는다
 
 
 def log_alert(row: dict) -> None:
@@ -257,10 +260,22 @@ def _alerts() -> list[dict]:
         return []
 
 
-def judge(alert: dict, observed: list[tuple[datetime, float]]) -> bool:
+def judge(alert: dict, observed: list[tuple[datetime, float]]) -> bool | None:
+    """적중 True / 빗나감 False / 관측 프레임이 하나도 없으면 판정 불가 None."""
     start = datetime.fromisoformat(alert["start"])
     window = [v for t, v in observed if -20 * 60 <= (t - start).total_seconds() <= 60 * 60]
-    return any(v >= RADAR_WET for v in window)
+    return any(v >= RADAR_WET for v in window) if window else None
+
+
+def miss_report(rows: list[dict]) -> str | None:
+    """빗나감이 평소 수준을 넘었으면 경고 첫 줄, 아니면 None."""
+    judged = [x["hit"] for x in rows if x.get("hit") is not None][-MISS_WINDOW:]
+    misses = judged.count(False)
+    if len(judged) >= MISS_STREAK and not any(judged[-MISS_STREAK:]):
+        return f"비 알림이 {MISS_STREAK}건 연속 빗나갔어요(rain_watch)"
+    if misses >= MISS_LIMIT:
+        return f"비 알림이 최근 {len(judged)}건 중 {misses}건 빗나갔어요(rain_watch)"
+    return None
 
 
 def verify_alerts(now: datetime) -> None:
@@ -280,11 +295,10 @@ def verify_alerts(now: datetime) -> None:
     if os.getenv("DRY_RUN") not in ("1", "true", "TRUE"):
         alerts_path().write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows[-200:]),
                                  encoding="utf-8")
-    judged = [x for x in rows if x.get("hit") is not None][-5:]
-    misses = sum(1 for x in judged if x["hit"] is False)
-    if any(x in todo and x.get("hit") is False for x in rows) and misses >= MISS_LIMIT:
+    head = miss_report(rows)
+    if head and any(r["hit"] is False for r in todo):
         try:
-            wb.warn_ops(f"비 알림이 최근 {len(judged)}건 중 {misses}건 빗나갔어요(rain_watch)\n"
+            wb.warn_ops(f"{head}\n"
                         "레이더 관측에 그 시각 비가 없었어요. 문턱(RADAR_WET)·좌표 점검이 필요해요.")
         except Exception as e:  # noqa: BLE001
             print(f"[warn] 빗나감 알림 실패: {e}", file=sys.stderr)
